@@ -1,0 +1,212 @@
+{
+  "rooms": [
+    {
+      "id": "room-1",
+      "name": "Классическая арена #1",
+      "host": "TetrisMaster",
+      "guest": null,
+      "status": "waiting",
+      "speedLevel": 2,
+      "createdAt": "2 минуты назад",
+      "seed": 284917
+    },
+    {
+      "id": "room-2",
+      "name": "Блиц-дуэль на скорость",
+      "host": "Alex",
+      "guest": "BlockBuilder",
+      "status": "playing",
+      "speedLevel": 5,
+      "createdAt": "7 минут назад",
+      "seed": 918273
+    },
+    {
+      "id": "room-3",
+      "name": "Тренировка новичков",
+      "host": "Rookie",
+      "guest": null,
+      "status": "waiting",
+      "speedLevel": 1,
+      "createdAt": "12 минут назад",
+      "seed": 445512
+    },
+    {
+      "id": "room-4",
+      "name": "Финал недели",
+      "host": "Gamer_99",
+      "guest": "TetrisMaster",
+      "status": "finished",
+      "speedLevel": 4,
+      "createdAt": "35 минут назад",
+      "seed": 771209,
+      "winner": "TetrisMaster"
+    }
+  ],
+  "leaderboard": [
+    {
+      "rank": 1,
+      "playerId": "player-1",
+      "nickname": "TetrisMaster",
+      "bestScore": 4800,
+      "linesCleared": 52,
+      "wins": 19,
+      "mode": "multiplayer",
+      "status": "online"
+    },
+    {
+      "rank": 2,
+      "playerId": "player-2",
+      "nickname": "Alex",
+      "bestScore": 3650,
+      "linesCleared": 41,
+      "wins": 14,
+      "mode": "multiplayer",
+      "status": "online"
+    },
+    {
+      "rank": 3,
+      "playerId": "player-3",
+      "nickname": "BlockBuilder",
+      "bestScore": 2900,
+      "linesCleared": 33,
+      "wins": 11,
+      "mode": "solo",
+      "status": "online"
+    },
+    {
+      "rank": 4,
+      "playerId": "player-4",
+      "nickname": "Gamer_99",
+      "bestScore": 2150,
+      "linesCleared": 24,
+      "wins": 7,
+      "mode": "multiplayer",
+      "status": "offline"
+    },
+    {
+      "rank": 5,
+      "playerId": "player-5",
+      "nickname": "Rookie",
+      "bestScore": 1200,
+      "linesCleared": 14,
+      "wins": 3,
+      "mode": "solo",
+      "status": "offline"
+    }
+  ],
+  "players": {
+    "player-1": {
+      "id": "player-1",
+      "nickname": "TetrisMaster",
+      "rankTitle": "Гроссмейстер Тетриса",
+      "status": "online",
+      "bestScore": 4800,
+      "totalGames": 25,
+      "wins": 19,
+      "totalLines": 412,
+      "favoritePiece": "I-образное (Прямое)",
+      "recentMatches": [
+        {
+          "id": "m-1",
+          "opponent": "Gamer_99",
+          "result": "Победа",
+          "score": 4800,
+          "lines": 52,
+          "playedAt": "Сегодня, 15:10"
+        },
+        {
+          "id": "m-2",
+          "opponent": "Alex",
+          "result": "Победа",
+          "score": 3900,
+          "lines": 44,
+          "playedAt": "Вчера, 21:40"
+        }
+      ]
+    },
+    "player-2": {
+      "id": "player-2",
+      "nickname": "Alex",
+      "rankTitle": "Мастер линий",
+      "status": "online",
+      "bestScore": 3650,
+      "totalGames": 22,
+      "wins": 14,
+      "totalLines": 318,
+      "favoritePiece": "T-образное",
+      "recentMatches": [
+        {
+          "id": "m-3",
+          "opponent": "BlockBuilder",
+          "result": "Победа",
+          "score": 3650,
+          "lines": 41,
+          "playedAt": "Сегодня, 14:25"
+        }
+      ]
+    },
+    "player-3": {
+      "id": "player-3",
+      "nickname": "BlockBuilder",
+      "rankTitle": "Стратег",
+      "status": "online",
+      "bestScore": 2900,
+      "totalGames": 19,
+      "wins": 11,
+      "totalLines": 245,
+      "favoritePiece": "O-образное (Квадрат)",
+      "recentMatches": [
+        {
+          "id": "m-5",
+          "opponent": "Одиночная игра",
+          "result": "Соло",
+          "score": 2900,
+          "lines": 33,
+          "playedAt": "Сегодня, 13:05"
+        }
+      ]
+    },
+    "player-4": {
+      "id": "player-4",
+      "nickname": "Gamer_99",
+      "rankTitle": "Претендент",
+      "status": "offline",
+      "bestScore": 2150,
+      "totalGames": 15,
+      "wins": 7,
+      "totalLines": 170,
+      "favoritePiece": "L-образное",
+      "recentMatches": [
+        {
+          "id": "m-6",
+          "opponent": "TetrisMaster",
+          "result": "Поражение",
+          "score": 2150,
+          "lines": 24,
+          "playedAt": "Сегодня, 15:10"
+        }
+      ]
+    },
+    "player-5": {
+      "id": "player-5",
+      "nickname": "Rookie",
+      "rankTitle": "Новичок",
+      "status": "offline",
+      "bestScore": 1200,
+      "totalGames": 8,
+      "wins": 3,
+      "totalLines": 84,
+      "favoritePiece": "S-образное",
+      "recentMatches": [
+        {
+          "id": "m-7",
+          "opponent": "Одиночная игра",
+          "result": "Соло",
+          "score": 1200,
+          "lines": 14,
+          "playedAt": "Вчера, 18:15"
+        }
+      ]
+    }
+  }
+}
