@@ -21,12 +21,18 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 6px;
 }
 
 .points {
   font-weight: 800;
   color: #2563eb;
+}
+
+.penalty {
+  font-weight: 800;
+  color: #dc2626;
 }
 
 .ruleDesc {

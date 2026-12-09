@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 
 import {
   Button,
@@ -11,6 +11,7 @@ import {
 import { useNavigate } from 'react-router-dom'
 
 import styles from './HomePage.module.css'
+import { fetchLeaderboard, fetchRooms } from '../../api/battleApi'
 import {
   MOCK_LEADERBOARD,
   MOCK_ROOMS,
@@ -18,21 +19,45 @@ import {
   createDemoGrid,
 } from '../../data/mockData'
 
+import type { GameRoom, LeaderboardEntry } from '../../data/types'
+
 export const HomePage = (): JSX.Element => {
   const navigate = useNavigate()
-  const activeRoomsCount = MOCK_ROOMS.filter(
+  const [rooms, setRooms] = useState<GameRoom[]>(MOCK_ROOMS)
+  const [leaders, setLeaders] = useState<LeaderboardEntry[]>(MOCK_LEADERBOARD)
+
+  useEffect(() => {
+    let active = true
+
+    fetchRooms().then((res) => {
+      if (active && res.source === 'online') {
+        setRooms(res.rooms)
+      }
+    })
+    fetchLeaderboard('all').then((res) => {
+      if (active && res.source === 'online') {
+        setLeaders(res.entries)
+      }
+    })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const activeRoomsCount = rooms.filter(
     (room) => room.status !== 'finished',
   ).length
-  const onlinePlayersCount = MOCK_LEADERBOARD.filter(
+  const onlinePlayersCount = leaders.filter(
     (player) => player.status === 'online',
   ).length
-  const topScore = MOCK_LEADERBOARD[0]?.bestScore ?? 0
+  const topScore = leaders[0]?.bestScore ?? 0
 
   return (
     <div className={styles.page}>
       <PageHeader
         title="TetrisBattle — Арена многопользовательского Тетриса"
-        description="Каркас курсового веб-приложения: одиночная игра, комнаты дуэлей, рейтинг игроков и личный кабинет."
+        description="Веб-приложение реального времени: одиночный режим, сетевые WebSocket-дуэли со штрафными мусорными линиями и онлайн-таблица лидеров."
         actions={
           <>
             <Button onClick={() => navigate('/play/solo')}>
@@ -49,32 +74,32 @@ export const HomePage = (): JSX.Element => {
         <StatCard
           label="Активные комнаты"
           value={activeRoomsCount}
-          hint="Доступны для просмотра и входа"
+          hint="Синхронный старт по общему seed 7-bag"
         />
         <StatCard
           label="Игроков онлайн"
           value={onlinePlayersCount}
-          hint="Демонстрационные данные"
+          hint="Участники рейтинга в сети"
         />
         <StatCard
           label="Рекорд арены"
           value={topScore}
-          hint={`Лидер: ${MOCK_LEADERBOARD[0]?.nickname ?? '—'}`}
+          hint={`Лидер: ${leaders[0]?.nickname ?? '—'}`}
         />
       </section>
 
       <section className={styles.showcase}>
         <Card
           title="Режимы игры"
-          subtitle="Навигация по основным разделам курсового проекта"
+          subtitle="Полнофункциональный MVP одиночного и соревновательного Тетриса"
         >
           <div className={styles.modes}>
             <div className={styles.modeItem}>
               <h4>Одиночный режим (/play/solo)</h4>
               <p>
-                Классический стакан 10x20, отображение следующей фигуры, подсчёт
-                очков и сохранение результата в таблицу лидеров (основной
-                сценарий MVP).
+                Стакан 10x20, детерминированный генератор 7-bag, система
+                вращения SRS, карман удержания (Hold), проекция Ghost Piece и
+                сохранение рекорда в онлайн-рейтинг.
               </p>
               <Button size="small" onClick={() => navigate('/play/solo')}>
                 Перейти к соло-игре
@@ -82,10 +107,11 @@ export const HomePage = (): JSX.Element => {
             </div>
 
             <div className={styles.modeItem}>
-              <h4>Комнаты дуэлей (/rooms)</h4>
+              <h4>Комнаты дуэлей со штрафами (/rooms)</h4>
               <p>
-                Лобби многопользовательских матчей с фильтрацией по статусу и
-                просмотром арены конкретной комнаты (/rooms/:roomId).
+                Создание и выбор сетевых комнат по WebSocket: отправка
+                «мусорных» линий сопернику за Double/Triple/Tetris и сериями
+                Combo с механикой гашения входящих атак.
               </p>
               <Button
                 size="small"
@@ -97,10 +123,10 @@ export const HomePage = (): JSX.Element => {
             </div>
 
             <div className={styles.modeItem}>
-              <h4>Таблица лидеров (/leaderboard)</h4>
+              <h4>Онлайн-таблица лидеров (/leaderboard)</h4>
               <p>
-                Рейтинг лучших игроков с переходом на профиль каждого участника
-                (/players/:playerId) и историей его матчей.
+                Рейтинг лучших игроков с фильтрацией по режимам (Соло /
+                Мультиплеер), серверной античит-проверкой и карточками профилей.
               </p>
               <Button
                 size="small"
@@ -115,7 +141,7 @@ export const HomePage = (): JSX.Element => {
 
         <Card
           title="Превью компонентов @tetris-battle/ui-library"
-          subtitle="Реальное использование компонентов TetrisWell и NextTetromino"
+          subtitle="Стакан TetrisWell со шкалой входящих штрафов и превью NextTetromino"
         >
           <div className={styles.previewArea}>
             <TetrisWell
@@ -123,6 +149,7 @@ export const HomePage = (): JSX.Element => {
               rows={12}
               cols={10}
               title="Демо-стакан"
+              pendingGarbage={3}
             />
             <NextTetromino
               tetromino={TETROMINOES[2]}

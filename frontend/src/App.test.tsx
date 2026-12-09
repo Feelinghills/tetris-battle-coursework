@@ -16,12 +16,13 @@ const renderAtRoute = (initialRoute: string): void => {
   )
 }
 
-describe('TetrisBattle routing and skeleton', () => {
+describe('TetrisBattle MVP routing, solo engine, rooms and leaderboard', () => {
   beforeEach(() => {
     window.sessionStorage.clear()
+    window.localStorage.clear()
   })
 
-  test('renders HomePage with ui-library preview components', () => {
+  test('renders HomePage with ui-library preview components and garbage meter', () => {
     renderAtRoute('/')
 
     expect(
@@ -33,11 +34,14 @@ describe('TetrisBattle routing and skeleton', () => {
       screen.getByRole('heading', { name: 'Демо-стакан (10x12)' }),
     ).toBeInTheDocument()
     expect(
+      screen.getByRole('meter', { name: 'Шкала входящих штрафов' }),
+    ).toHaveAttribute('aria-valuenow', '3')
+    expect(
       screen.getByRole('heading', { name: 'Следующая фигура' }),
     ).toBeInTheDocument()
   })
 
-  test('navigates to SoloGamePage and cycles tetromino preview', async () => {
+  test('completes main MVP solo use case: start, drop pieces, pause, finish and save record to leaderboard', async () => {
     const user = userEvent.setup()
 
     renderAtRoute('/play/solo')
@@ -45,18 +49,59 @@ describe('TetrisBattle routing and skeleton', () => {
     expect(
       screen.getByRole('heading', { name: 'Одиночная игра' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Фигура: T-образное (T)')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Следующая фигура' }))
-    expect(screen.getByText('Фигура: S-образное (S)')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Начать игру' }))
+    expect(screen.getByText('Идёт партия')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Поворот ↻' }))
+    await user.click(screen.getByRole('button', { name: '← Влево' }))
+    await user.click(screen.getByRole('button', { name: 'Вправо →' }))
+    await user.click(screen.getByRole('button', { name: 'Карман (C)' }))
+    await user.click(screen.getByRole('button', { name: 'Сброс (Пробел)' }))
+
+    await user.click(screen.getByRole('button', { name: 'Пауза' }))
+    expect(screen.getByText('Пауза')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Продолжить' }))
+
+    await user.click(screen.getByRole('button', { name: 'Завершить партию' }))
+    expect(
+      screen.getByRole('heading', {
+        name: 'Партия завершена — сохранение рекорда',
+      }),
+    ).toBeInTheDocument()
+
+    await user.type(
+      screen.getByLabelText('Имя для таблицы лидеров'),
+      'A',
+    )
+    await user.click(screen.getByRole('button', { name: 'Сохранить рекорд' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Имя игрока должно содержать от 2 до 20 символов.',
+    )
+
+    await user.clear(screen.getByLabelText('Имя для таблицы лидеров'))
+    await user.type(
+      screen.getByLabelText('Имя для таблицы лидеров'),
+      'Champion28',
+    )
+    await user.click(screen.getByRole('button', { name: 'Сохранить рекорд' }))
+
+    expect(
+      await screen.findByText(/Рекорд успешно сохранён!/),
+    ).toBeInTheDocument()
 
     await user.click(
-      screen.getByRole('button', { name: 'Показать пустой стакан' }),
+      screen.getByRole('button', { name: 'Перейти к таблице лидеров' }),
     )
-    expect(screen.getByText('Занято клеток: 0')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Таблица лидеров' }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByRole('link', { name: 'Champion28' }),
+    ).toBeInTheDocument()
   })
 
-  test('filters rooms and opens parameterized RoomBattlePage', async () => {
+  test('creates a multiplayer room, runs duel and simulates incoming garbage lines', async () => {
     const user = userEvent.setup()
 
     renderAtRoute('/rooms')
@@ -69,11 +114,35 @@ describe('TetrisBattle routing and skeleton', () => {
     expect(
       screen.getByRole('heading', { name: 'Блиц-дуэль на скорость' }),
     ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Все комнаты' }))
 
-    await user.click(screen.getByRole('button', { name: 'Открыть комнату' }))
+    await user.type(
+      screen.getByPlaceholderText('Например: Турнир группы 6310'),
+      'Арена со штрафами 28',
+    )
+    await user.type(
+      screen.getByPlaceholderText('2–20 символов'),
+      'DuelHost',
+    )
+    await user.click(screen.getByRole('button', { name: 'Создать и войти' }))
+
     expect(
-      screen.getByRole('heading', { name: 'Комната: Блиц-дуэль на скорость' }),
+      await screen.findByRole('heading', {
+        name: 'Комната: Арена со штрафами 28',
+      }),
     ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Начать дуэль' }))
+    await user.click(screen.getByRole('button', { name: '+2 штрафа (тест)' }))
+
+    const meters = screen.getAllByRole('meter', {
+      name: 'Шкала входящих штрафов',
+    })
+
+    expect(meters[0]).toHaveAttribute('aria-valuenow', '2')
+
+    await user.click(screen.getByRole('button', { name: 'Сброс' }))
+    expect(meters[0]).toHaveAttribute('aria-valuenow', '0')
   })
 
   test('renders App root with BrowserRouter', () => {
@@ -86,19 +155,21 @@ describe('TetrisBattle routing and skeleton', () => {
     ).toBeInTheDocument()
   })
 
-  test('renders EmptyState for unknown roomId and unknown playerId', () => {
+  test('renders EmptyState for unknown roomId and unknown playerId', async () => {
     renderAtRoute('/rooms/missing-room')
     expect(
-      screen.getByRole('heading', { name: 'Такой комнаты не существует' }),
+      await screen.findByRole('heading', {
+        name: 'Такой комнаты не существует',
+      }),
     ).toBeInTheDocument()
 
     renderAtRoute('/players/unknown-player')
     expect(
-      screen.getByRole('heading', { name: 'Игрок не найден' }),
+      await screen.findByRole('heading', { name: 'Игрок не найден' }),
     ).toBeInTheDocument()
   })
 
-  test('opens LeaderboardPage and navigates to PlayerProfilePage', async () => {
+  test('opens LeaderboardPage, filters by mode and navigates to PlayerProfilePage', async () => {
     const user = userEvent.setup()
 
     renderAtRoute('/leaderboard')
@@ -107,19 +178,27 @@ describe('TetrisBattle routing and skeleton', () => {
       screen.getByRole('heading', { name: 'Таблица лидеров' }),
     ).toBeInTheDocument()
 
-    await user.click(screen.getByRole('link', { name: 'TetrisMaster' }))
+    await user.click(screen.getByRole('button', { name: 'Мультиплеер' }))
+    await user.click(screen.getByRole('button', { name: 'Все режимы' }))
+
+    await user.click(await screen.findByRole('link', { name: 'TetrisMaster' }))
     expect(
-      screen.getByRole('heading', { name: 'Профиль игрока: TetrisMaster' }),
+      await screen.findByRole('heading', {
+        name: 'Профиль игрока: TetrisMaster',
+      }),
     ).toBeInTheDocument()
   })
 
-  test('renders RulesPage with all 7 classic tetrominoes', () => {
+  test('renders RulesPage with 7 classic tetrominoes and garbage line rules', () => {
     renderAtRoute('/rules')
 
     expect(
       screen.getByRole('heading', { name: 'Правила TetrisBattle' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Tetris (4 линии)')).toBeInTheDocument()
+    expect(screen.getAllByText('Tetris (4 линии)').length).toBeGreaterThan(0)
+    expect(
+      screen.getByText('Гашение атак (Garbage Cancelling)'),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: 'Фигура I' }),
     ).toBeInTheDocument()

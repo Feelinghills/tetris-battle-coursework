@@ -24,6 +24,7 @@ export const LeaderboardTable = ({
             <th>Рекорд</th>
             <th>Линии</th>
             <th>Победы</th>
+            <th>Режим</th>
             <th>Статус</th>
           </tr>
         </thead>
@@ -39,6 +40,9 @@ export const LeaderboardTable = ({
               <td className={styles.score}>{entry.bestScore}</td>
               <td>{entry.linesCleared}</td>
               <td>{entry.wins}</td>
+              <td>
+                {entry.mode === 'multiplayer' ? 'Мультиплеер' : 'Соло'}
+              </td>
               <td>
                 <StatusBadge status={entry.status} />
               </td>

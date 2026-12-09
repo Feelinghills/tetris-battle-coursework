@@ -1,5 +1,6 @@
 import type {
   GameRoom,
+  GarbageRule,
   LeaderboardEntry,
   PlayerProfile,
   ScoringRule,
@@ -373,6 +374,39 @@ export const SCORING_RULES: ScoringRule[] = [
     lines: 4,
     name: 'Tetris (4 линии)',
     points: 800,
-    description: 'Максимальный бонус за 4 строки с помощью I-тетрамино.',
+    description: 'Максимальный бонус за 4 строки с помощью I-тетрамино (+50% за Back-to-Back).',
+  },
+]
+
+export const GARBAGE_RULES: GarbageRule[] = [
+  {
+    action: 'Single (1 линия)',
+    garbageLines: '0 линий',
+    description: 'Не отправляет штраф сама по себе, но продлевает серию Combo и задерживает подъём входящего мусора.',
+  },
+  {
+    action: 'Double (2 линии)',
+    garbageLines: '+1 мусорная линия',
+    description: 'Базовая атака: добавляет 1 серый штрафной ряд с одним случайным отверстием в буфер соперника.',
+  },
+  {
+    action: 'Triple (3 линии)',
+    garbageLines: '+2 мусорные линии',
+    description: 'Усиленная атака из двух штрафных рядов.',
+  },
+  {
+    action: 'Tetris (4 линии)',
+    garbageLines: '+4 (+5 B2B) линии',
+    description: 'Главная ударная комбинация: отправляет 4 линии штрафа (или 5 линий при серии Back-to-Back).',
+  },
+  {
+    action: 'Серия Combo (2+ хода подряд)',
+    garbageLines: '+1..+4 бонусные линии',
+    description: 'Непрерывная очистка линий несколькими фигурами подряд увеличивает атаку каждого хода.',
+  },
+  {
+    action: 'Гашение атак (Garbage Cancelling)',
+    garbageLines: '1 к 1 из буфера',
+    description: 'Очки атаки сначала нейтрализуют входящие штрафы в вашей шкале, а остаток отправляется сопернику.',
   },
 ]
