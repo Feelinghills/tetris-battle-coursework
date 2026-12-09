@@ -85,7 +85,7 @@ export const RoomsPage = (): JSX.Element => {
 
     setRooms((prev) => [created, ...prev])
     setRoomName('')
-    navigate(`/rooms/${created.id}`)
+    navigate(`/rooms/${created.id}`, { state: { nickname: cleanHost } })
   }
 
   return (

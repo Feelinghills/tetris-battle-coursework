@@ -16,7 +16,7 @@ import {
   StatusBadge,
   TetrisWell,
 } from '@tetris-battle/ui-library'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import styles from './RoomBattlePage.module.css'
 import {
@@ -28,6 +28,7 @@ import { useAuth } from '../../auth/useAuth'
 import {
   MOCK_ROOMS,
   createDemoGrid,
+  createEmptyGrid,
 } from '../../data/mockData'
 import {
   BOARD_COLS,
@@ -72,14 +73,18 @@ const createDefaultTabNickname = (): string =>
 export const RoomBattlePage = (): JSX.Element => {
   const { roomId } = useParams<{ roomId: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const { session } = useAuth()
+  const navNickname = (
+    location.state as { nickname?: string } | null
+  )?.nickname
 
   const [room, setRoom] = useState<GameRoom | null>(() =>
     roomId ? (MOCK_ROOMS.find((item) => item.id === roomId) ?? null) : null,
   )
   const [loadedRoomId, setLoadedRoomId] = useState<string | undefined>(roomId)
   const [playerName] = useState<string>(
-    () => session?.nickname ?? createDefaultTabNickname(),
+    () => session?.nickname ?? navNickname ?? createDefaultTabNickname(),
   )
   const [wsConnected, setWsConnected] = useState<boolean>(false)
   const [roomPlayers, setRoomPlayers] = useState<string[]>([])
@@ -104,6 +109,7 @@ export const RoomBattlePage = (): JSX.Element => {
   const wsRef = useRef<WebSocket | null>(null)
   const lastFrameRef = useRef<number>(0)
   const accumulatorRef = useRef<number>(0)
+  const prevGameRef = useRef<TetrisGameState>(game)
 
   const preferredSpeed = session?.preferredSpeed ?? 'normal'
   const showGhostPiece = session?.showGhostPiece ?? true
@@ -178,10 +184,12 @@ export const RoomBattlePage = (): JSX.Element => {
           lastFrameRef.current = 0
           accumulatorRef.current = 0
           setMatchWinner(null)
-          setGame(startGame(msg.seed, msg.speedLevel, Date.now()))
+          const startedState = startGame(msg.seed, msg.speedLevel, Date.now())
+
+          setGame(startedState)
           setOpponent((prev) => ({
             ...prev,
-            grid: createDemoGrid(BOARD_ROWS, BOARD_COLS, 'opponent'),
+            grid: createEmptyGrid(BOARD_ROWS, BOARD_COLS),
             score: 0,
             lines: 0,
             pendingGarbage: 0,
@@ -244,7 +252,11 @@ export const RoomBattlePage = (): JSX.Element => {
         return
       }
 
-      const boardChanged = prev.board !== next.board || prev.score !== next.score
+      const boardChanged =
+        prev.board !== next.board ||
+        prev.activePiece !== next.activePiece ||
+        prev.score !== next.score ||
+        prev.pendingGarbage !== next.pendingGarbage
 
       if (next.lastCancelledGarbage > 0) {
         appendLog(
@@ -297,7 +309,7 @@ export const RoomBattlePage = (): JSX.Element => {
         }
       }
 
-      if (boardChanged) {
+      if (boardChanged && next.status === 'playing') {
         sendWsMessage({
           type: 'board_update',
           roomId,
@@ -344,19 +356,20 @@ export const RoomBattlePage = (): JSX.Element => {
     [roomId, appendLog, sendWsMessage, botEnabled, playerName, wsConnected, room?.host],
   )
 
+  useEffect(() => {
+    const prev = prevGameRef.current
+
+    if (prev !== game) {
+      prevGameRef.current = game
+      processPostStepEffects(prev, game)
+    }
+  }, [game, processPostStepEffects])
+
   const applyAction = useCallback(
     (updater: (state: TetrisGameState) => TetrisGameState): void => {
-      setGame((prev) => {
-        const next = updater(prev)
-
-        if (next !== prev) {
-          queueMicrotask(() => processPostStepEffects(prev, next))
-        }
-
-        return next
-      })
+      setGame((prev) => updater(prev))
     },
-    [processPostStepEffects],
+    [],
   )
 
   const handleStartDuel = useCallback((): void => {
