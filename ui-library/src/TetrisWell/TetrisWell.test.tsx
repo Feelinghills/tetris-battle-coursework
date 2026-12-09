@@ -3,8 +3,8 @@ import { render, screen, within } from '@testing-library/react'
 import { TetrisWell } from './TetrisWell'
 
 const SAMPLE_GRID: number[][] = [
-  [0, 1, 0],
-  [2, 2, 99],
+  [0, 1, 8],
+  [2, 9, 99],
 ]
 
 describe('TetrisWell', () => {
@@ -23,13 +23,14 @@ describe('TetrisWell', () => {
     expect(within(colBar).getByLabelText('Столбец 10')).toHaveTextContent('0')
   })
 
-  test('renders custom dimensions and maps numbers to colors', () => {
+  test('renders custom dimensions, ghost cells, garbage cells and pendingGarbage meter', () => {
     render(
       <TetrisWell
         grid={SAMPLE_GRID}
         rows={2}
         cols={3}
         title="Игровое поле"
+        pendingGarbage={1}
       />,
     )
 
@@ -42,16 +43,26 @@ describe('TetrisWell', () => {
     expect(screen.getByRole('gridcell', { name: 'Ячейка 0,1' })).toHaveStyle({
       backgroundColor: '#06b6d4',
     })
+    expect(screen.getByRole('gridcell', { name: 'Ячейка 0,2' })).toHaveAttribute(
+      'data-value',
+      '8',
+    )
     expect(screen.getByRole('gridcell', { name: 'Ячейка 1,0' })).toHaveStyle({
       backgroundColor: '#eab308',
+    })
+    expect(screen.getByRole('gridcell', { name: 'Ячейка 1,1' })).toHaveStyle({
+      backgroundColor: '#64748b',
     })
     expect(screen.getByRole('gridcell', { name: 'Ячейка 1,2' })).toHaveStyle({
       backgroundColor: '#64748b',
     })
+    expect(
+      screen.getByRole('meter', { name: 'Шкала входящих штрафов' }),
+    ).toHaveAttribute('aria-valuenow', '1')
   })
 
-  test('applies custom colorMap', () => {
-    render(
+  test('applies custom colorMap and handles zero rows edge case', () => {
+    const { rerender } = render(
       <TetrisWell
         grid={[[1]]}
         rows={1}
@@ -63,5 +74,18 @@ describe('TetrisWell', () => {
     expect(screen.getByRole('gridcell', { name: 'Ячейка 0,0' })).toHaveStyle({
       backgroundColor: '#123456',
     })
+
+    rerender(
+      <TetrisWell
+        grid={[]}
+        rows={0}
+        cols={1}
+        pendingGarbage={3}
+      />,
+    )
+
+    expect(
+      screen.getByRole('meter', { name: 'Шкала входящих штрафов' }),
+    ).toHaveAttribute('aria-valuenow', '0')
   })
 })
