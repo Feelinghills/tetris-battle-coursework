@@ -1,0 +1,76 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.winnerBanner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  border: 1px solid #86efac;
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.bannerActions {
+  display: flex;
+  gap: 8px;
+}
+
+.duelGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.statsStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.boardRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.sideColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 1 180px;
+}
+
+.quickControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.logList {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.logItem {
+  font-size: 13px;
+  color: #334155;
+}
+
+@media (max-width: 1080px) {
+  .duelGrid {
+    grid-template-columns: 1fr;
+  }
+}
