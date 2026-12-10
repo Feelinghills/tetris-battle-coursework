@@ -7,6 +7,14 @@ import { attachWsHub } from './wsHub.js'
 import type { GameMode } from './types.js'
 import type { WebSocketServer } from 'ws'
 
+const safeDecodeParam = (raw: string): string | null => {
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return null
+  }
+}
+
 const setCorsHeaders = (res: ServerResponse): void => {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
@@ -121,9 +129,14 @@ export const createAppServer = (
     }
 
     if (req.method === 'GET' && pathname.startsWith('/api/players/')) {
-      const playerId = decodeURIComponent(
-        pathname.slice('/api/players/'.length),
-      )
+      const playerId = safeDecodeParam(pathname.slice('/api/players/'.length))
+
+      if (playerId === null) {
+        sendJsonResponse(res, 400, { error: 'Некорректный URL-параметр игрока.' })
+
+        return
+      }
+
       const profile = store.getPlayerProfile(playerId)
 
       if (!profile) {
@@ -144,7 +157,14 @@ export const createAppServer = (
     }
 
     if (req.method === 'GET' && pathname.startsWith('/api/rooms/')) {
-      const roomId = decodeURIComponent(pathname.slice('/api/rooms/'.length))
+      const roomId = safeDecodeParam(pathname.slice('/api/rooms/'.length))
+
+      if (roomId === null) {
+        sendJsonResponse(res, 400, { error: 'Некорректный URL-параметр комнаты.' })
+
+        return
+      }
+
       const room = store.getRoom(roomId)
 
       if (!room) {

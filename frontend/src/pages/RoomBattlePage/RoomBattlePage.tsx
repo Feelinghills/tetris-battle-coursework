@@ -82,7 +82,9 @@ export const RoomBattlePage = (): JSX.Element => {
   const [room, setRoom] = useState<GameRoom | null>(() =>
     roomId ? (MOCK_ROOMS.find((item) => item.id === roomId) ?? null) : null,
   )
-  const [loadedRoomId, setLoadedRoomId] = useState<string | undefined>(roomId)
+  const [loadedRoomId, setLoadedRoomId] = useState<string | undefined>(() =>
+    roomId && MOCK_ROOMS.some((item) => item.id === roomId) ? roomId : undefined,
+  )
   const [playerName] = useState<string>(
     () => session?.nickname ?? navNickname ?? createDefaultTabNickname(),
   )
@@ -110,6 +112,11 @@ export const RoomBattlePage = (): JSX.Element => {
   const lastFrameRef = useRef<number>(0)
   const accumulatorRef = useRef<number>(0)
   const prevGameRef = useRef<TetrisGameState>(game)
+  const opponentRef = useRef<OpponentSnapshot>(opponent)
+
+  useEffect(() => {
+    opponentRef.current = opponent
+  }, [opponent])
 
   const preferredSpeed = session?.preferredSpeed ?? 'normal'
   const showGhostPiece = session?.showGhostPiece ?? true
@@ -254,7 +261,6 @@ export const RoomBattlePage = (): JSX.Element => {
 
       const boardChanged =
         prev.board !== next.board ||
-        prev.activePiece !== next.activePiece ||
         prev.score !== next.score ||
         prev.pendingGarbage !== next.pendingGarbage
 
@@ -268,48 +274,48 @@ export const RoomBattlePage = (): JSX.Element => {
         appendLog(
           `Атака (${next.lastLinesCleared} лин.): отправлено +${next.lastAttackSent} мусорн. лин. сопернику!`,
         )
-        sendWsMessage({
-          type: 'attack',
-          roomId,
-          linesCleared: next.lastLinesCleared,
-          garbageCount: next.lastAttackSent,
-        })
 
         if (botEnabled) {
           const hole = (next.score + next.lines) % BOARD_COLS
+          const injected = injectGarbageRows(opponentRef.current.grid, [
+            { count: next.lastAttackSent, holeCol: hole },
+          ])
+          const topOccupied =
+            injected.overflowed ||
+            (injected.nextBoard[0]?.some((c) => c > 0) ?? false)
 
-          setOpponent((opp) => {
-            const injected = injectGarbageRows(opp.grid, [
-              { count: next.lastAttackSent, holeCol: hole },
-            ])
-            const topOccupied = injected.nextBoard[0]?.some((c) => c > 0) ?? false
+          setOpponent((opp) => ({
+            ...opp,
+            grid: injected.nextBoard,
+            pendingGarbage: 0,
+          }))
 
-            if (topOccupied) {
-              setMatchWinner(playerName)
-              appendLog(
-                `Стакан спарринг-бота переполнен вашими штрафами! Победитель: ${playerName}!`,
-              )
-              void submitScore({
-                nickname: playerName,
-                score: Math.max(200, next.score),
-                linesCleared: next.lines,
-                durationMs: Math.max(3000, Date.now() - next.startedAt),
-                mode: 'multiplayer',
-                won: true,
-                opponent: 'Bot_Stacker',
-              })
-            }
-
-            return {
-              ...opp,
-              grid: injected.nextBoard,
-              pendingGarbage: 0,
-            }
+          if (topOccupied) {
+            setMatchWinner(playerName)
+            appendLog(
+              `Стакан спарринг-бота переполнен вашими штрафами! Победитель: ${playerName}!`,
+            )
+            void submitScore({
+              nickname: playerName,
+              score: Math.max(200, next.score),
+              linesCleared: next.lines,
+              durationMs: Math.max(3000, Date.now() - next.startedAt),
+              mode: 'multiplayer',
+              won: true,
+              opponent: 'Bot_Stacker',
+            })
+          }
+        } else {
+          sendWsMessage({
+            type: 'attack',
+            roomId,
+            linesCleared: next.lastLinesCleared,
+            garbageCount: next.lastAttackSent,
           })
         }
       }
 
-      if (boardChanged && next.status === 'playing') {
+      if (boardChanged && next.status === 'playing' && !botEnabled) {
         sendWsMessage({
           type: 'board_update',
           roomId,
@@ -513,12 +519,24 @@ export const RoomBattlePage = (): JSX.Element => {
     }
   }, [game.status, matchWinner, applyAction])
 
+  const isLoadingRoom = Boolean(roomId) && loadedRoomId !== roomId
   const effectiveRoom =
     loadedRoomId === roomId
       ? room
       : roomId
         ? (MOCK_ROOMS.find((item) => item.id === roomId) ?? null)
         : null
+
+  if (isLoadingRoom && !effectiveRoom) {
+    return (
+      <div className={styles.page}>
+        <PageHeader
+          title="Загрузка комнаты..."
+          description={`Подключение к арене ${roomId ?? ''}`}
+        />
+      </div>
+    )
+  }
 
   if (!effectiveRoom) {
     return (
@@ -565,7 +583,15 @@ export const RoomBattlePage = (): JSX.Element => {
               status={wsConnected ? 'online' : 'waiting'}
               label={wsConnected ? 'WebSocket Онлайн' : 'Автономный режим'}
             />
-            <StatusBadge status={effectiveRoom.status} />
+            <StatusBadge
+              status={
+                game.status === 'playing'
+                  ? 'playing'
+                  : matchWinner !== null
+                    ? 'finished'
+                    : effectiveRoom.status
+              }
+            />
             <Button size="small" onClick={handleStartDuel}>
               {game.status === 'playing' ? 'Перезапустить дуэль' : 'Начать дуэль'}
             </Button>
@@ -663,13 +689,16 @@ export const RoomBattlePage = (): JSX.Element => {
                 >
                   Сброс
                 </Button>
-                <Button
-                  size="small"
-                  variant="danger"
-                  onClick={handleSimulateIncomingGarbage}
-                >
-                  +2 штрафа (тест)
-                </Button>
+                {(botEnabled || !wsConnected) && (
+                  <Button
+                    size="small"
+                    variant="danger"
+                    disabled={game.status !== 'playing'}
+                    onClick={handleSimulateIncomingGarbage}
+                  >
+                    +2 штрафа (тест)
+                  </Button>
+                )}
               </div>
             </div>
           </div>

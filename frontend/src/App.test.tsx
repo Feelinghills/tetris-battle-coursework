@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
+import { submitScore } from './api/battleApi'
 import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import { AppRoutes } from './router/AppRoutes'
@@ -251,5 +252,29 @@ describe('TetrisBattle MVP routing, solo engine, rooms and leaderboard', () => {
     expect(
       screen.getByRole('heading', { name: '404 — Страница не найдена' }),
     ).toBeInTheDocument()
+  })
+
+  test('propagates HTTP 400 validation errors from submitScore instead of falling back to localStorage', async () => {
+    const originalFetch = window.fetch
+
+    window.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: 'Никнейм должен содержать от 2 до 20 символов.' }),
+    }) as unknown as typeof window.fetch
+
+    try {
+      await expect(
+        submitScore({
+          nickname: 'A',
+          score: 500,
+          linesCleared: 2,
+          durationMs: 4000,
+          mode: 'solo',
+        }),
+      ).rejects.toThrow('Никнейм должен содержать от 2 до 20 символов.')
+    } finally {
+      window.fetch = originalFetch
+    }
   })
 })

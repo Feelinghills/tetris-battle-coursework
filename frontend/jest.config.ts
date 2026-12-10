@@ -1,5 +1,6 @@
 const config = {
   testEnvironment: 'jsdom',
+  maxWorkers: 1,
   transform: {
     '^.+\\.(js|jsx|ts|tsx)$': ['ts-jest', { tsconfig: 'tsconfig.app.json' }],
   },

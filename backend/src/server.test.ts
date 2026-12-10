@@ -184,6 +184,40 @@ describe('TetrisBattle backend validation, REST API and WebSocket hub', () => {
     expect(profileJson.profile.totalGames).toBe(2)
     expect(profileJson.profile.bestScore).toBe(5400)
 
+    const badPlayerParam = await fetch(`${baseUrl}/api/players/%E0%A4%A`)
+
+    expect(badPlayerParam.status).toBe(400)
+
+    const badRoomParam = await fetch(`${baseUrl}/api/rooms/%E0%A4%A`)
+
+    expect(badRoomParam.status).toBe(400)
+
+    const noviceScore = await fetch(`${baseUrl}/api/scores`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nickname: 'Newbie28',
+        score: 900,
+        linesCleared: 5,
+        durationMs: 12000,
+        mode: 'solo',
+      }),
+    })
+    const noviceJson = (await noviceScore.json()) as {
+      entry: { playerId: string }
+    }
+
+    expect(noviceScore.status).toBe(201)
+
+    const noviceProfileRes = await fetch(
+      `${baseUrl}/api/players/${noviceJson.entry.playerId}`,
+    )
+    const noviceProfileJson = (await noviceProfileRes.json()) as {
+      profile: { rankTitle: string }
+    }
+
+    expect(noviceProfileJson.profile.rankTitle).toBe('Новичок')
+
     const missingProfile = await fetch(`${baseUrl}/api/players/unknown-id`)
 
     expect(missingProfile.status).toBe(404)
@@ -270,6 +304,24 @@ describe('TetrisBattle backend validation, REST API and WebSocket hub', () => {
     const stateAfterJoin = await join2On1
 
     expect(stateAfterJoin.type).toBe('room_state')
+
+    const ws3 = await openClient(wsUrl)
+    const roomFullErr = waitForMessage(ws3, (m) => m.type === 'error_message')
+
+    ws3.send(
+      JSON.stringify({
+        type: 'join_room',
+        roomId: room.id,
+        nickname: 'ThirdPlayer',
+      }),
+    )
+    const fullMsg = await roomFullErr
+
+    if (fullMsg.type === 'error_message') {
+      expect(fullMsg.message).toContain('максимум 2 игрока')
+    }
+
+    ws3.close()
 
     const start1 = waitForMessage(ws1, (m) => m.type === 'match_started')
     const start2 = waitForMessage(ws2, (m) => m.type === 'match_started')
@@ -404,6 +456,17 @@ describe('TetrisBattle backend validation, REST API and WebSocket hub', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        nickname: 'TierContender',
+        score: 1700,
+        linesCleared: 12,
+        durationMs: 20000,
+        mode: 'solo',
+      }),
+    })
+    await fetch(`${baseUrl}/api/scores`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
         nickname: 'TierMid',
         score: 2400,
         linesCleared: 18,
@@ -490,5 +553,67 @@ describe('TetrisBattle backend validation, REST API and WebSocket hub', () => {
 
     ws.send(JSON.stringify({ type: 'leave_room', roomId: 'room-1' }))
     ws.close()
+  })
+
+  test('enforces WebSocket anti-cheat on game_over and ignores attack before match starts', async () => {
+    const createRes = await fetch(`${baseUrl}/api/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Проверка WS античита',
+        host: 'FairHost',
+        speedLevel: 2,
+      }),
+    })
+    const { room } = (await createRes.json()) as { room: { id: string } }
+
+    const ws1 = await openClient(wsUrl)
+    const ws2 = await openClient(wsUrl)
+    const joined = waitForMessage(
+      ws1,
+      (m) => m.type === 'room_state' && m.players.length === 2,
+    )
+
+    ws1.send(JSON.stringify({ type: 'join_room', roomId: room.id, nickname: 'FairHost' }))
+    ws2.send(JSON.stringify({ type: 'join_room', roomId: room.id, nickname: 'WsCheater' }))
+    await joined
+
+    ws1.send(JSON.stringify({ type: 'attack', roomId: room.id, linesCleared: 4, garbageCount: 4 }))
+    ws2.send(JSON.stringify({ type: 'game_over', roomId: room.id, score: 500, lines: 2, durationMs: 5000 }))
+
+    const started = waitForMessage(ws1, (m) => m.type === 'match_started')
+
+    ws2.send(JSON.stringify({ type: 'start_match', roomId: room.id }))
+    await started
+
+    const antiCheatErr = waitForMessage(ws2, (m) => m.type === 'error_message')
+    const finished = waitForMessage(ws1, (m) => m.type === 'match_finished')
+
+    ws2.send(
+      JSON.stringify({
+        type: 'game_over',
+        roomId: room.id,
+        score: 900000,
+        lines: 1,
+        durationMs: 3000,
+      }),
+    )
+    const errMsg = await antiCheatErr
+
+    await finished
+
+    if (errMsg.type === 'error_message') {
+      expect(errMsg.message).toContain('античит')
+    }
+
+    const lbRes = await fetch(`${baseUrl}/api/leaderboard`)
+    const lbJson = (await lbRes.json()) as {
+      entries: Array<{ nickname: string; bestScore: number }>
+    }
+
+    expect(lbJson.entries.some((entry) => entry.nickname === 'WsCheater')).toBe(false)
+
+    ws1.close()
+    ws2.close()
   })
 })

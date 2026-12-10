@@ -289,9 +289,13 @@ export const injectGarbageRows = (
   board: number[][],
   pending: PendingGarbageWave[],
   maxRows = 8,
-): { nextBoard: number[][]; leftoverGarbage: PendingGarbageWave[] } => {
+): {
+  nextBoard: number[][]
+  leftoverGarbage: PendingGarbageWave[]
+  overflowed: boolean
+} => {
   if (pending.length === 0) {
-    return { nextBoard: board, leftoverGarbage: [] }
+    return { nextBoard: board, leftoverGarbage: [], overflowed: false }
   }
 
   const addedRows: number[][] = []
@@ -324,11 +328,15 @@ export const injectGarbageRows = (
     }
   }
 
+  const overflowed = board
+    .slice(0, addedRows.length)
+    .some((row) => row.some((cell) => cell > 0))
   const shifted = [...board.slice(addedRows.length), ...addedRows]
 
   return {
     nextBoard: shifted,
     leftoverGarbage,
+    overflowed,
   }
 }
 
@@ -442,6 +450,7 @@ const lockActivePiece = (
   let nextPending = state.pendingGarbage
   let netAttack = 0
   let cancelled = 0
+  let garbageOverflow = false
 
   if (linesCleared > 0) {
     const cancelRes = cancelIncomingGarbage(state.pendingGarbage, rawAttack)
@@ -454,6 +463,7 @@ const lockActivePiece = (
 
     workingBoard = injected.nextBoard
     nextPending = injected.leftoverGarbage
+    garbageOverflow = injected.overflowed
   }
 
   const totalLines = state.lines + linesCleared
@@ -463,7 +473,7 @@ const lockActivePiece = (
   )
   const draw = drawFromQueue(state.bag, state.rngState)
   const spawned = createSpawnPiece(state.nextPiece)
-  const canSpawn = canPlacePiece(workingBoard, spawned)
+  const canSpawn = !garbageOverflow && canPlacePiece(workingBoard, spawned)
 
   return {
     ...state,

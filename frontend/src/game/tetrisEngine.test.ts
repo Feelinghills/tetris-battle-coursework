@@ -221,8 +221,33 @@ describe('tetrisEngine core mechanics and multiplayer garbage system', () => {
     expect(injectGarbageRows(blockedBoard, [])).toEqual({
       nextBoard: blockedBoard,
       leftoverGarbage: [],
+      overflowed: false,
     })
     expect(buildRenderGrid(state, true)).toHaveLength(BOARD_ROWS)
+  })
+
+  test('triggers gameover when incoming garbage pushes occupied top cells out of bounds', () => {
+    const highBoard = createEmptyGrid(BOARD_ROWS, BOARD_COLS)
+
+    highBoard[0][0] = 2
+
+    let state = startGame(404, 1, 1000)
+
+    state = {
+      ...state,
+      board: highBoard,
+      activePiece: {
+        type: 'O',
+        rotation: 0,
+        row: 18,
+        col: 7,
+      },
+    }
+    state = enqueueIncomingGarbage(state, 2, 5)
+    state = hardDrop(state)
+
+    expect(state.status).toBe('gameover')
+    expect(state.activePiece).toBeNull()
   })
 
   test('draws through multiple 7-bags seamlessly over 16 consecutive drops', () => {

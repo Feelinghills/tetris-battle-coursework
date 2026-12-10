@@ -196,6 +196,13 @@ const saveLocalScore = (input: ScoreSubmissionInput): LeaderboardEntry => {
 
 const canUseNetwork = (): boolean => typeof window.fetch === 'function'
 
+class ValidationApiError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ValidationApiError'
+  }
+}
+
 export const fetchLeaderboard = async (
   mode: 'all' | GameMode = 'all',
 ): Promise<{ entries: LeaderboardEntry[]; source: 'online' | 'local' }> => {
@@ -250,10 +257,12 @@ export const submitScore = async (
       if (response.status === 400) {
         const errData = (await response.json()) as { error?: string }
 
-        throw new Error(errData.error ?? 'Ошибка валидации результата.')
+        throw new ValidationApiError(
+          errData.error ?? 'Ошибка валидации результата.',
+        )
       }
     } catch (err) {
-      if (err instanceof Error && err.message.includes('Отклонено')) {
+      if (err instanceof ValidationApiError) {
         throw err
       }
     }

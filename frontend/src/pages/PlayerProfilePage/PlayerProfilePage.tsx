@@ -22,7 +22,9 @@ export const PlayerProfilePage = (): JSX.Element => {
   const [profile, setProfile] = useState<PlayerProfile | null>(() =>
     playerId ? (MOCK_PLAYERS[playerId] ?? null) : null,
   )
-  const [loadedId, setLoadedId] = useState<string | undefined>(playerId)
+  const [loadedId, setLoadedId] = useState<string | undefined>(() =>
+    playerId && MOCK_PLAYERS[playerId] ? playerId : undefined,
+  )
 
   useEffect(() => {
     let active = true
@@ -45,12 +47,24 @@ export const PlayerProfilePage = (): JSX.Element => {
     }
   }, [playerId])
 
+  const isLoading = Boolean(playerId) && loadedId !== playerId
   const effectiveProfile =
     loadedId === playerId
       ? profile
       : playerId
         ? (MOCK_PLAYERS[playerId] ?? null)
         : null
+
+  if (isLoading && !effectiveProfile) {
+    return (
+      <div className={styles.page}>
+        <PageHeader
+          title="Загрузка профиля..."
+          description={`Получение статистики игрока ${playerId ?? ''}`}
+        />
+      </div>
+    )
+  }
 
   if (!effectiveProfile) {
     return (

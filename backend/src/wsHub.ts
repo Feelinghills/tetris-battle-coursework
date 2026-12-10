@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto'
 
 import { WebSocket, WebSocketServer } from 'ws'
 
-import { validateNickname } from './validation.js'
+import { validateNickname, validateScoreSubmission } from './validation.js'
 
 import type { GameStore } from './store.js'
 import type { WsClientMessage, WsServerMessage } from './types.js'
@@ -31,6 +31,19 @@ export const attachWsHub = (
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' })
   const roomConnections = new Map<string, Set<WebSocket>>()
   const socketMeta = new Map<WebSocket, SocketMeta>()
+  const roomMatchStartedAt = new Map<string, number>()
+
+  const recordValidatedScore = (payload: unknown): boolean => {
+    const checked = validateScoreSubmission(payload)
+
+    if (!checked.ok || !checked.data) {
+      return false
+    }
+
+    store.recordScore(checked.data)
+
+    return true
+  }
 
   const getRoomPlayers = (roomId: string): string[] => {
     const sockets = roomConnections.get(roomId)
@@ -118,11 +131,15 @@ export const attachWsHub = (
         }
       })
 
-      store.recordScore({
+      const elapsedMs = roomMatchStartedAt.has(meta.roomId)
+        ? Math.max(1500, Date.now() - (roomMatchStartedAt.get(meta.roomId) ?? 0))
+        : 15000
+
+      recordValidatedScore({
         nickname: winner,
         score: winnerScore,
         linesCleared: winnerLines,
-        durationMs: 15000,
+        durationMs: Math.max(15000, elapsedMs),
         mode: 'multiplayer',
         won: true,
         opponent: meta.nickname,
@@ -200,6 +217,20 @@ export const attachWsHub = (
         return
       }
 
+      const existingPlayers = getRoomPlayers(room.id)
+      const currentMeta = socketMeta.get(socket)
+      const alreadyInRoom =
+        currentMeta?.roomId === room.id || existingPlayers.includes(nickCheck.data)
+
+      if (!alreadyInRoom && existingPlayers.length >= 2) {
+        sendJson(socket, {
+          type: 'error_message',
+          message: 'Комната уже заполнена (максимум 2 игрока).',
+        })
+
+        return
+      }
+
       handleDisconnect(socket)
 
       if (room.host !== nickCheck.data && room.guest === null) {
@@ -247,6 +278,18 @@ export const attachWsHub = (
       }
 
       const nextSeed = randomInt(100000, 2147483647)
+      const startedAt = Date.now()
+
+      roomMatchStartedAt.set(room.id, startedAt)
+      roomConnections.get(room.id)?.forEach((sock) => {
+        const sMeta = socketMeta.get(sock)
+
+        if (sMeta) {
+          sMeta.lastScore = 0
+          sMeta.lastLines = 0
+        }
+      })
+
       const updated = store.updateRoom(room.id, {
         status: 'playing',
         seed: nextSeed,
@@ -264,7 +307,7 @@ export const attachWsHub = (
           roomId: room.id,
           seed: nextSeed,
           speedLevel: updated.speedLevel,
-          startedAt: Date.now(),
+          startedAt,
         })
       }
 
@@ -272,8 +315,14 @@ export const attachWsHub = (
     }
 
     if (msg.type === 'board_update') {
-      meta.lastScore = Number(msg.score) || 0
-      meta.lastLines = Number(msg.lines) || 0
+      const room = store.getRoom(meta.roomId)
+
+      if (!room || room.status !== 'playing') {
+        return
+      }
+
+      meta.lastScore = Math.min(999999, Math.max(0, Math.floor(Number(msg.score) || 0)))
+      meta.lastLines = Math.min(2000, Math.max(0, Math.floor(Number(msg.lines) || 0)))
 
       broadcastToRoom(
         meta.roomId,
@@ -285,7 +334,7 @@ export const attachWsHub = (
           lines: meta.lastLines,
           nextPieceType:
             typeof msg.nextPieceType === 'string' ? msg.nextPieceType : 'T',
-          pendingGarbage: Number(msg.pendingGarbage) || 0,
+          pendingGarbage: Math.min(20, Math.max(0, Math.floor(Number(msg.pendingGarbage) || 0))),
         },
         socket,
       )
@@ -294,6 +343,12 @@ export const attachWsHub = (
     }
 
     if (msg.type === 'attack') {
+      const room = store.getRoom(meta.roomId)
+
+      if (!room || room.status !== 'playing') {
+        return
+      }
+
       const count = Math.min(12, Math.max(0, Math.floor(Number(msg.garbageCount) || 0)))
 
       if (count <= 0) {
@@ -317,7 +372,7 @@ export const attachWsHub = (
     if (msg.type === 'game_over') {
       const room = store.getRoom(meta.roomId)
 
-      if (!room || room.status === 'finished') {
+      if (!room || room.status !== 'playing') {
         return
       }
 
@@ -337,7 +392,7 @@ export const attachWsHub = (
       const loserLines = Math.max(0, Math.floor(Number(msg.lines) || 0))
 
       if (loserScore > 0) {
-        store.recordScore({
+        const accepted = recordValidatedScore({
           nickname: meta.nickname,
           score: loserScore,
           linesCleared: loserLines,
@@ -346,6 +401,13 @@ export const attachWsHub = (
           won: opponent === meta.nickname,
           opponent,
         })
+
+        if (!accepted) {
+          sendJson(socket, {
+            type: 'error_message',
+            message: 'Результат матча отклонён античит-проверкой сервера.',
+          })
+        }
       }
 
       if (opponent !== meta.nickname) {
@@ -361,7 +423,7 @@ export const attachWsHub = (
           }
         })
 
-        store.recordScore({
+        recordValidatedScore({
           nickname: opponent,
           score: winnerScore,
           linesCleared: winnerLines,

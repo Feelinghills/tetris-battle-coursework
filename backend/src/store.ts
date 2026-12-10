@@ -25,7 +25,11 @@ const computeRankTitle = (bestScore: number): string => {
     return 'Стратег'
   }
 
-  return 'Претендент'
+  if (bestScore >= 1500) {
+    return 'Претендент'
+  }
+
+  return 'Новичок'
 }
 
 const createDefaultData = (): PersistedStoreData => ({
